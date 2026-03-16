@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Nursing Care Plan System</title>
+<style>
+body{font-family:Arial; background:#f6e6f2; padding:25px;}
+.page{display:none;}
+table{width:100%; border-collapse:collapse; background:white; margin-top:10px;}
+th,td{border:1px solid #999; padding:6px; font-size:13px; vertical-align:top;}
+input,textarea{width:100%; box-sizing:border-box; padding:5px;}
+textarea{height:60px;}
+button{padding:7px 14px; margin:4px; cursor:pointer;}
+.form-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:700px;}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="page">
+  <h1>Nursing Care Plan System</h1>
+  <button onclick="showPage('login')">Login</button>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="page">
+  <h2>Login</h2>
+  <input id="username" placeholder="Username"><br><br>
+  <input id="password" type="password" placeholder="Password"><br><br>
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- PATIENT LIST -->
+<div id="patients" class="page">
+  <h1>Patient List</h1>
+  <input id="searchInput" placeholder="Search patient name..." onkeyup="searchPatient()"><br><br>
+  <button onclick="newPatient()">Add Patient</button>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Age</th>
+        <th>Medical Diagnosis</th>
+        <th>Room</th>
+        <th>NCP</th>
+        <th>Edit</th>
+        <th>Delete</th>
+        <th>Summary</th>
+      </tr>
+    </thead>
+    <tbody id="patientTable"></tbody>
+  </table>
+</div>
+
+<!-- PATIENT FORM -->
+<div id="patientForm" class="page">
+  <h2>Patient Information</h2>
+  <div class="form-grid">
+    <input id="name" placeholder="Name">
+    <input id="age" placeholder="Age">
+    <input id="sex" placeholder="Sex">
+    <input id="cs" placeholder="Civil Status">
+    <input id="dateAdmitted" placeholder="Date Admitted">
+    <input id="room" placeholder="Room Number">
+    <input id="bed" placeholder="Bed Number">
+    <input id="hospitalNumber" placeholder="Hospital Number">
+    <input id="physician" placeholder="Attending Physician">
+    <input id="medicalDiagnosis" placeholder="Medical Diagnosis">
+  </div>
+  <br>
+  <button onclick="savePatient()">Save</button>
+  <button onclick="showPage('patients')">Cancel</button>
+</div>
+
+<!-- NCP PAGE -->
+<div id="ncp" class="page">
+  <h2>Nursing Care Plan</h2>
+  <h3 id="patientTitle"></h3>
+  <button onclick="addRow()">Add Row</button>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Subjective</th>
+        <th>Objective</th>
+        <th>Nursing Diagnosis</th>
+        <th>Short Term</th>
+        <th>Long Term</th>
+        <th>Interventions</th>
+        <th>Evaluation</th>
+      </tr>
+    </thead>
+    <tbody id="ncpTable"></tbody>
+  </table>
+  <br>
+  <button onclick="saveNCP()">Save NCP</button>
+  <button onclick="showPage('patients')">Back</button>
+</div>
+
+<!-- PATIENT SUMMARY PAGE -->
+<div id="patientSummary" class="page" style="font-family: Arial, sans-serif;">
+  <h2>Patient Nursing Care Plan Summary</h2>
+  <button onclick="showPage('patients')">Back to Patient List</button>
+  <div id="summaryContent" style="margin-top:15px;"></div>
+</div>
+
+<script>
+let patients = JSON.parse(localStorage.getItem("patients")) || []
+let currentPatient = null
+
+function showPage(page){
+  document.querySelectorAll(".page").forEach(p=>p.style.display="none")
+  document.getElementById(page).style.display="block"
+  if(page==="patients") loadPatients()
+}
+showPage("home")
+
+function login(){
+  let u = document.getElementById("username").value.trim()
+  let p = document.getElementById("password").value.trim()
+  if(u==="admin" && p==="1234"){
+    showPage("patients")
+  } else {
+    alert("Incorrect login")
+  }
+}
+
+function loadPatients(){
+  let table=document.getElementById("patientTable")
+  table.innerHTML=""
+  patients.forEach((p,index)=>{
+    table.innerHTML += `<tr>
+      <td>${p.name || ""}</td>
+      <td>${p.age || ""}</td>
+      <td>${p.medicalDiagnosis || ""}</td>
+      <td>${p.room || ""}</td>
+      <td><button onclick="openNCP(${index})">Open NCP</button></td>
+      <td><button onclick="editPatient(${index})">Edit</button></td>
+      <td><button onclick="deletePatient(${index})">Delete</button></td>
+      <td><button onclick="openPatientSummary(${index})">View Summary</button></td>
+    </tr>`
+  })
+  localStorage.setItem("patients",JSON.stringify(patients))
+}
+
+function searchPatient(){
+  let filter=document.getElementById("searchInput").value.toLowerCase()
+  document.querySelectorAll("#patientTable tr").forEach(row=>{
+    let name=row.children[0].innerText.toLowerCase()
+    row.style.display=name.includes(filter)?"":"none"
+  })
+}
+
+function deletePatient(index){
+  if(confirm("Delete this patient?")){
+    patients.splice(index,1)
+    localStorage.setItem("patients",JSON.stringify(patients))
+    loadPatients()
+  }
+}
+
+function newPatient(){
+  currentPatient=null
+  document.querySelectorAll("#patientForm input").forEach(i=>i.value="")
+  showPage("patientForm")
+}
+
+function editPatient(index){
+  currentPatient=index
+  let p=patients[index]
+  document.getElementById("name").value=p.name || ""
+  document.getElementById("age").value=p.age || ""
+  document.getElementById("sex").value=p.sex || ""
+  document.getElementById("cs").value=p.cs || ""
+  document.getElementById("dateAdmitted").value=p.dateAdmitted || ""
+  document.getElementById("room").value=p.room || ""
+  document.getElementById("bed").value=p.bed || ""
+  document.getElementById("hospitalNumber").value=p.hospitalNumber || ""
+  document.getElementById("physician").value=p.physician || ""
+  document.getElementById("medicalDiagnosis").value=p.medicalDiagnosis || ""
+  showPage("patientForm")
+}
+
+function savePatient(){
+  let patientName = document.getElementById("name").value.trim()
+  if(!patientName){
+    alert("Please enter patient name")
+    return
+  }
+  let data={
+    name: patientName,
+    age: document.getElementById("age").value.trim(),
+    sex: document.getElementById("sex").value.trim(),
+    cs: document.getElementById("cs").value.trim(),
+    dateAdmitted: document.getElementById("dateAdmitted").value.trim(),
+    room: document.getElementById("room").value.trim(),
+    bed: document.getElementById("bed").value.trim(),
+    hospitalNumber: document.getElementById("hospitalNumber").value.trim(),
+    physician: document.getElementById("physician").value.trim(),
+    medicalDiagnosis: document.getElementById("medicalDiagnosis").value.trim(),
+    ncp: patients[currentPatient]?.ncp || []
+  }
+  if(currentPatient===null){
+    patients.push(data)
+  } else {
+    patients[currentPatient]=data
+  }
+  localStorage.setItem("patients",JSON.stringify(patients))
+  showPage("patients")
+}
+
+function openNCP(index){
+  currentPatient=index
+  let p=patients[index]
+  document.getElementById("patientTitle").innerText=p.name || "Patient"
+  loadNCP()
+  showPage("ncp")
+}
+
+function addRow(){
+  let table=document.getElementById("ncpTable")
+  let row=document.createElement("tr")
+  for(let i=0;i<8;i++){
+    let cell=document.createElement("td")
+    cell.innerHTML=(i===0) ? "<input>" : "<textarea></textarea>"
+    row.appendChild(cell)
+  }
+  table.appendChild(row)
+}
+
+function loadNCP(){
+  let table=document.getElementById("ncpTable")
+  table.innerHTML=""
+  let rows=patients[currentPatient].ncp || []
+  rows.forEach(r=>{
+    let row=document.createElement("tr")
+    row.innerHTML=`
+      <td><input value="${escapeHTML(r.date || "")}"></td>
+      <td><textarea>${escapeHTML(r.sub || "")}</textarea></td>
+      <td><textarea>${escapeHTML(r.obj || "")}</textarea></td>
+      <td><textarea>${escapeHTML(r.dx || "")}</textarea></td>
+      <td><textarea>${escapeHTML(r.st || "")}</textarea></td>
+      <td><textarea>${escapeHTML(r.lt || "")}</textarea></td>
+      <td><textarea>${escapeHTML(r.int || "")}</textarea></td>
+      <td><textarea>${escapeHTML(r.eval || "")}</textarea></td>
+    `
+    table.appendChild(row)
+  })
+}
+
+function saveNCP(){
+  let rows=[]
+  document.querySelectorAll("#ncpTable tr").forEach(r=>{
+    let cells=r.querySelectorAll("input,textarea")
+    rows.push({
+      date:cells[0].value.trim(),
+      sub:cells[1].value.trim(),
+      obj:cells[2].value.trim(),
+      dx:cells[3].value.trim(),
+      st:cells[4].value.trim(),
+      lt:cells[5].value.trim(),
+      int:cells[6].value.trim(),
+      eval:cells[7].value.trim()
+    })
+  })
+  patients[currentPatient].ncp=rows
+  localStorage.setItem("patients",JSON.stringify(patients))
+  alert("NCP Saved")
+}
+
+// -------- PATIENT SUMMARY PAGE --------
+function openPatientSummary(index){
+  currentPatient = index
+  const p = patients[index]
+  const ncp = p.ncp || []
+
+  let html = `
+  <table border="1" cellspacing="0" cellpadding="5" style="border-collapse: collapse; width:100%; font-size:14px;">
+    <tr>
+      <td><strong>Family Name</strong><br>${getFamilyName(p.name)}</td>
+      <td><strong>First Name</strong><br>${getFirstName(p.name)}</td>
+      <td><strong>Date Admitted</strong><br>${p.dateAdmitted || ''}</td>
+      <td><strong>Room No.</strong><br>${p.room || ''}</td>
+      <td><strong>Bed No.</strong><br>${p.bed || ''}</td>
+      <td><strong>Hosp. No.</strong><br>${p.hospitalNumber || ''}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><strong>Attending Physician</strong><br>${p.physician || ''}</td>
+      <td colspan="2"><strong>Medical Diagnosis</strong><br>${p.medicalDiagnosis || ''}</td>
+      <td><strong>Age</strong><br>${p.age || ''}</td>
+      <td><strong>Sex</strong><br>${p.sex || ''}</td>
+      <td><strong>CS</strong><br>${p.cs || ''}</td>
+    </tr>
+  </table>
+  <br>
+  <table border="1" cellspacing="0" cellpadding="5" style="border-collapse: collapse; width:100%; font-size:13px;">
+    <thead>
+      <tr>
+        <th>Date/Time Identified</th>
+        <th>S/O (Subjective/Objective)</th>
+        <th>Needs/Problem: Potential or Actual</th>
+        <th>Nursing Interventions</th>
+        <th>Evaluation</th>
+      </tr>
+    </thead>
+    <tbody>
+  `
+
+  ncp.forEach(row=>{
+    html += `
+      <tr>
+        <td>${escapeHTML(row.date || '')}</td>
+        <td>
+          S: ${escapeHTML(row.sub || '').replace(/\n/g,'<br>')}<br>
+          O: ${escapeHTML(row.obj || '').replace(/\n/g,'<br>')}
+        </td>
+        <td>
+          A: ${escapeHTML(row.dx || '').replace(/\n/g,'<br>')}<br>
+          P: ${escapeHTML(row.st || '').replace(/\n/g,'<br>')}
+        </td>
+        <td>${escapeHTML(row.int || '').replace(/\n/g,'<br>')}</td>
+        <td>${escapeHTML(row.eval || '').replace(/\n/g,'<br>')}</td>
+      </tr>
+    `
+  })
+
+  html += `</tbody></table>`
+
+  document.getElementById("summaryContent").innerHTML = html
+  showPage("patientSummary")
+}
+
+// Helpers to split patient full name (naive, assumes "Last First" or "First Last")
+function getFamilyName(fullName){
+  if(!fullName) return ''
+  let parts = fullName.trim().split(' ')
+  return parts.length > 1 ? parts[parts.length-1] : fullName
+}
+function getFirstName(fullName){
+  if(!fullName) return ''
+  let parts = fullName.trim().split(' ')
+  return parts.length > 1 ? parts.slice(0, parts.length-1).join(' ') : fullName
+}
+
+// Simple escape HTML to avoid XSS & formatting issues
+function escapeHTML(str){
+  return str.replace(/[&<>"']/g, function(m){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]
+  })
+}
+</script>
+</body>
+</html>
